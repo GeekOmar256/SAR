@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tello Drone Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e17;
+    --bg-secondary: #111827;
+    --bg-card: #1a2236;
+    --bg-card-hover: #1f2a42;
+    --accent-cyan: #00e5ff;
+    --accent-cyan-dim: #00e5ff44;
+    --accent-green: #00ff88;
+    --accent-green-dim: #00ff8844;
+    --accent-orange: #ff9100;
+    --accent-orange-dim: #ff910044;
+    --accent-red: #ff3d71;
+    --accent-red-dim: #ff3d7144;
+    --accent-purple: #b388ff;
+    --text-primary: #e8eaf6;
+    --text-secondary: #8892b0;
+    --text-dim: #4a5578;
+    --border: #2a3456;
+    --glow-cyan: 0 0 20px #00e5ff33, 0 0 40px #00e5ff11;
+    --glow-green: 0 0 20px #00ff8833, 0 0 40px #00ff8811;
+    --glow-red: 0 0 20px #ff3d7133, 0 0 40px #ff3d7111;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 229, 255, 0.015) 2px,
+      rgba(0, 229, 255, 0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(180deg, #111827 0%, #0a0e17 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    border: 2px solid var(--accent-cyan);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: var(--glow-cyan);
+    background: var(--accent-cyan-dim);
+  }
+
+  .logo-text {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, var(--accent-cyan), #80d8ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .status-bar {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+  }
+
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent-red);
+    animation: pulse-dot 2s ease infinite;
+  }
+
+  .status-dot.connected {
+    background: var(--accent-green);
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Nav Tabs */
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 24px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-tab {
+    padding: 10px 24px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px 6px 0 0;
+    color: var(--text-secondary);
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+
+  .nav-tab:hover {
+    color: var(--text-primary);
+    background: var(--bg-card);
+  }
+
+  .nav-tab.active {
+    color: var(--accent-cyan);
+    background: var(--bg-card);
+    border-color: var(--border);
+    border-bottom-color: var(--bg-card);
+    position: relative;
+  }
+
+  .nav-tab.active::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 20%; right: 20%;
+    height: 2px;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 10px var(--accent-cyan);
+  }
+
+  /* Main Content */
+  .main-content {
+    padding: 20px 24px;
+    display: none;
+  }
+
+  .main-content.active {
+    display: block;
+  }
+
+  /* === MANUAL CONTROL PAGE === */
+  .manual-layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 20px;
+    height: calc(100vh - 140px);
+  }
+
+  .camera-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .camera-container {
+    flex: 1;
+    background: #000;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    min-height: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .camera-off-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    color: var(--text-dim);
+  }
+
+  .camera-off-overlay svg {
+    width: 64px;
+    height: 64px;
+    opacity: 0.3;
+  }
+
+  .camera-off-overlay span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+
+  .camera-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+
+  .camera-hud {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+    display: none;
+  }
+
+  .camera-hud.active {
+    display: block;
+  }
+
+  .hud-corner {
+    position: absolute;
+    width: 30px; height: 30px;
+    border-color: var(--accent-cyan);
+    border-style: solid;
+    border-width: 0;
+    opacity: 0.6;
+  }
+
+  .hud-corner.tl { top: 12px; left: 12px; border-top-width: 2px; border-left-width: 2px; }
+  .hud-corner.tr { top: 12px; right: 12px; border-top-width: 2px; border-right-width: 2px; }
+  .hud-corner.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; }
+  .hud-corner.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; }
+
+  .hud-crosshair {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px; height: 40px;
+    border: 1px solid var(--accent-cyan);
+    border-radius: 50%;
+    opacity: 0.3;
+  }
+
+  .hud-crosshair::before, .hud-crosshair::after {
+    content: '';
+    position: absolute;
+    background: var(--accent-cyan);
+    opacity: 0.5;
+  }
+
+  .hud-crosshair::before {
+    width: 1px; height: 60px;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .hud-crosshair::after {
+    width: 60px; height: 1px;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .hud-label {
+    position: absolute;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-cyan);
+    opacity: 0.6;
+  }
+
+  .hud-label.rec { top: 16px; left: 50px; display: flex; align-items: center; gap: 6px; }
+  .hud-label.rec::before { content: ''; width: 8px; height: 8px; background: var(--accent-red); border-radius: 50%; animation: pulse-dot 1s ease infinite; }
+  .hud-label.time { top: 16px; right: 50px; }
+  .hud-label.alt { bottom: 16px; left: 50px; }
+  .hud-label.spd { bottom: 16px; right: 50px; }
+
+  .camera-toolbar {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cam-btn {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .cam-btn:hover {
+    background: var(--bg-card-hover);
+    color: var(--text-primary);
+  }
+
+  .cam-btn.cam-on {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+    background: var(--accent-green-dim);
+  }
+
+  .cam-btn.cam-off {
+    border-color: var(--accent-red);
+    color: var(--accent-red);
+    background: var(--accent-red-dim);
+  }
+
+  /* Controls Panel */
+  .controls-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .panel-title {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::before {
+    content: '';
+    width: 3px;
+    height: 14px;
+    background: var(--accent-cyan);
+    border-radius: 2px;
+  }
+
+  /* Takeoff/Land Buttons */
+  .flight-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .flight-btn {
+    padding: 14px;
+    border-radius: 10px;
+    border: 2px solid;
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-takeoff {
+    border-color: var(--accent-green);
+    background: var(--accent-green-dim);
+    color: var(--accent-green);
+  }
+
+  .btn-takeoff:hover {
+    background: #00ff8833;
+    box-shadow: var(--glow-green);
+  }
+
+  .btn-land {
+    border-color: var(--accent-orange);
+    background: var(--accent-orange-dim);
+    color: var(--accent-orange);
+  }
+
+  .btn-land:hover {
+    background: #ff910033;
+    box-shadow: 0 0 20px #ff910033;
+  }
+
+  .btn-emergency {
+    grid-column: 1 / -1;
+    border-color: var(--accent-red);
+    background: var(--accent-red-dim);
+    color: var(--accent-red);
+  }
+
+  .btn-emergency:hover {
+    background: #ff3d7133;
+    box-shadow: var(--glow-red);
+  }
+
+  /* Direction Controls */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    max-width: 240px;
+    margin: 0 auto;
+  }
+
+  .ctrl-btn {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    position: relative;
+  }
+
+  .ctrl-btn:hover {
+    border-color: var(--accent-cyan);
+    background: var(--accent-cyan-dim);
+    color: var(--accent-cyan);
+    transform: scale(1.05);
+  }
+
+  .ctrl-btn:active {
+    transform: scale(0.95);
+    background: var(--accent-cyan);
+    color: var(--bg-primary);
+  }
+
+  .ctrl-btn .arrow {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .ctrl-btn .label {
+    font-size: 9px;
+    letter-spacing: 1px;
+    opacity: 0.7;
+  }
+
+  .ctrl-btn.empty {
+    visibility: hidden;
+  }
+
+  .ctrl-btn .key-hint {
+    position: absolute;
+    bottom: 3px;
+    right: 5px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 8px;
+    color: var(--text-dim);
+    opacity: 0.5;
+    background: var(--bg-primary);
+    padding: 1px 3px;
+    border-radius: 2px;
+  }
+
+  .controls-section-label {
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin: 10px 0 6px;
+  }
+
+  /* Rotation / Altitude Controls */
+  .alt-rot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    max-width: 240px;
+    margin: 0 auto;
+  }
+
+  /* Telemetry */
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .telem-item {
+    background: var(--bg-secondary);
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+
+  .telem-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .telem-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+  }
+
+  .telem-value .unit {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: 2px;
+  }
+
+  /* Console */
+  .console-box {
+    background: #050810;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    max-height: 120px;
+    overflow-y: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+
+  .console-box::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .console-box::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .console-box::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+
+  .console-line {
+    display: flex;
+    gap: 8px;
+  }
+
+  .console-line .time {
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .console-line .msg {
+    color: var(--text-secondary);
+  }
+
+  .console-line .msg.cmd {
+    color: var(--accent-cyan);
+  }
+
+  .console-line .msg.ok {
+    color: var(--accent-green);
+  }
+
+  .console-line .msg.err {
+    color: var(--accent-red);
+  }
+
+  /* === AUTOMATIC MODE PAGE === */
+  .auto-layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 20px;
+    height: calc(100vh - 140px);
+  }
+
+  .action-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .action-picker::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .action-picker::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+
+  .action-category {
+    margin-bottom: 4px;
+  }
+
+  .category-title {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .category-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .action-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .action-row:hover {
+    border-color: var(--accent-cyan-dim);
+    background: var(--bg-card-hover);
+  }
+
+  .action-row.selected {
+    border-color: var(--accent-cyan);
+    background: rgba(0, 229, 255, 0.08);
+  }
+
+  .action-checkbox {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .action-row.selected .action-checkbox {
+    background: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+  }
+
+  .action-checkbox svg {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .action-row.selected .action-checkbox svg {
+    opacity: 1;
+  }
+
+  .action-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .action-icon.flight { background: var(--accent-green-dim); color: var(--accent-green); }
+  .action-icon.move { background: var(--accent-cyan-dim); color: var(--accent-cyan); }
+  .action-icon.rotate { background: var(--accent-purple); background: rgba(179, 136, 255, 0.15); color: var(--accent-purple); }
+  .action-icon.special { background: var(--accent-orange-dim); color: var(--accent-orange); }
+
+  .action-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .action-name {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .action-desc {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .action-param {
+    width: 80px;
+    flex-shrink: 0;
+  }
+
+  .action-param input {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .action-param input:focus {
+    border-color: var(--accent-cyan);
+  }
+
+  .action-param input::placeholder {
+    color: var(--text-dim);
+  }
+
+  .action-param .param-unit {
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .add-action-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: 2px dashed var(--accent-cyan);
+    background: var(--accent-cyan-dim);
+    color: var(--accent-cyan);
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .add-action-btn:hover {
+    background: rgba(0, 229, 255, 0.15);
+    box-shadow: var(--glow-cyan);
+  }
+
+  /* Sequence Panel */
+  .sequence-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sequence-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sequence-title {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sequence-count {
+    background: var(--accent-cyan-dim);
+    color: var(--accent-cyan);
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .sequence-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .seq-action-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .seq-clear-btn {
+    border-color: var(--accent-red);
+    background: var(--accent-red-dim);
+    color: var(--accent-red);
+  }
+
+  .seq-clear-btn:hover {
+    background: #ff3d7133;
+  }
+
+  .seq-run-btn {
+    border-color: var(--accent-green);
+    background: var(--accent-green-dim);
+    color: var(--accent-green);
+  }
+
+  .seq-run-btn:hover {
+    background: #00ff8833;
+    box-shadow: var(--glow-green);
+  }
+
+  .sequence-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px;
+  }
+
+  .sequence-list::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .sequence-list::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+
+  .seq-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .seq-item:hover {
+    border-color: var(--accent-cyan-dim);
+  }
+
+  .seq-item.executing {
+    border-color: var(--accent-green);
+    box-shadow: var(--glow-green);
+  }
+
+  .seq-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .seq-item-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .seq-item-info {
+    flex: 1;
+  }
+
+  .seq-item-name {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .seq-item-detail {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .seq-item-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .seq-mini-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-dim);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    font-size: 14px;
+  }
+
+  .seq-mini-btn:hover {
+    border-color: var(--text-secondary);
+    color: var(--text-primary);
+  }
+
+  .seq-mini-btn.delete:hover {
+    border-color: var(--accent-red);
+    color: var(--accent-red);
+    background: var(--accent-red-dim);
+  }
+
+  .seq-mini-btn.edit:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    background: var(--accent-cyan-dim);
+  }
+
+  .sequence-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--text-dim);
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px;
+  }
+
+  .sequence-empty svg {
+    width: 48px;
+    height: 48px;
+    opacity: 0.2;
+  }
+
+  .sequence-empty p {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  /* Edit Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+
+  .modal-overlay.active {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    width: 360px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .modal h3 {
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    margin-bottom: 16px;
+    color: var(--accent-cyan);
+  }
+
+  .modal-field {
+    margin-bottom: 14px;
+  }
+
+  .modal-field label {
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  .modal-field input {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    outline: none;
+  }
+
+  .modal-field input:focus {
+    border-color: var(--accent-cyan);
+  }
+
+  .modal-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .modal-btn {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-family: 'Chakra Petch', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .modal-cancel {
+    border-color: var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+  }
+
+  .modal-save {
+    border-color: var(--accent-cyan);
+    background: var(--accent-cyan-dim);
+    color: var(--accent-cyan);
+  }
+
+  .modal-save:hover {
+    background: rgba(0, 229, 255, 0.2);
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .manual-layout {
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+    .auto-layout {
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+    .camera-container {
+      min-height: 300px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">✈</div>
+    <div class="logo-text">Tello Command</div>
+  </div>
+  <div class="status-bar">
+    <div class="status-item">
+      <div class="status-dot" id="connDot"></div>
+      <span id="connStatus">DISCONNECTED</span>
+    </div>
+    <div class="status-item">
+      <span>🔋</span>
+      <span id="batteryLevel">---%</span>
+    </div>
+    <div class="status-item">
+      <span>📡</span>
+      <span id="signalStr">--- dBm</span>
+    </div>
+    <button onclick="connectDrone()" style="padding:8px 18px;border-radius:8px;border:1px solid var(--accent-green);background:var(--accent-green-dim);color:var(--accent-green);font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:12px;letter-spacing:1px;cursor:pointer;text-transform:uppercase;">⚡ Connect</button>
+  </div>
+</div>
+
+<!-- Nav Tabs -->
+<div class="nav-tabs">
+  <button class="nav-tab active" data-tab="manual">⌨ Manual Control</button>
+  <button class="nav-tab" data-tab="auto">⚙ Automatic Mode</button>
+</div>
+
+<!-- ======================== MANUAL CONTROL ======================== -->
+<div class="main-content active" id="tab-manual">
+  <div class="manual-layout">
+    <!-- Camera -->
+    <div class="camera-section">
+      <div class="camera-container" id="cameraContainer">
+        <div class="camera-off-overlay" id="camOff">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M15.6 11.8c.04-.26.06-.53.06-.8a4.67 4.67 0 00-9.33 0c0 .27.02.54.06.8M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/>
+            <path d="M2 12s3.5-7 10-7c1.63 0 3.1.42 4.36 1.12M22 12s-1.36 2.72-3.76 4.64"/>
+          </svg>
+          <span>CAMERA OFFLINE</span>
+        </div>
+        <img class="camera-feed" id="cameraFeed" />
+        <div class="camera-hud" id="cameraHud">
+          <div class="hud-corner tl"></div>
+          <div class="hud-corner tr"></div>
+          <div class="hud-corner bl"></div>
+          <div class="hud-corner br"></div>
+          <div class="hud-crosshair"></div>
+          <div class="hud-label rec">LIVE</div>
+          <div class="hud-label time" id="hudTime">00:00:00</div>
+          <div class="hud-label alt" id="hudAlt">ALT: 0m</div>
+          <div class="hud-label spd" id="hudSpd">SPD: 0 cm/s</div>
+        </div>
+      </div>
+      <div class="camera-toolbar">
+        <button class="cam-btn" id="camToggle" onclick="toggleCamera()">
+          <span>📷</span> Open Camera
+        </button>
+        <button class="cam-btn" onclick="capturePhoto()">
+          <span>📸</span> Capture
+        </button>
+        <button class="cam-btn" onclick="toggleRecord()">
+          <span>⏺</span> Record
+        </button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-panel">
+      <!-- Takeoff / Land -->
+      <div class="panel-card">
+        <div class="panel-title">Flight Control</div>
+        <div class="flight-btns">
+          <button class="flight-btn btn-takeoff" onclick="sendCommand('takeoff')">▲ Takeoff</button>
+          <button class="flight-btn btn-land" onclick="sendCommand('land')">▼ Land</button>
+          <button class="flight-btn btn-emergency" onclick="sendCommand('emergency')">⚠ Emergency Stop</button>
+        </div>
+      </div>
+
+      <!-- Movement -->
+      <div class="panel-card">
+        <div class="panel-title">Movement</div>
+        <div class="controls-section-label">DIRECTION (W A S D)</div>
+        <div class="controls-grid">
+          <div class="ctrl-btn empty"></div>
+          <button class="ctrl-btn" onclick="sendCommand('forward 30')" data-key="w">
+            <span class="arrow">↑</span>
+            <span class="label">FWD</span>
+            <span class="key-hint">W</span>
+          </button>
+          <div class="ctrl-btn empty"></div>
+          <button class="ctrl-btn" onclick="sendCommand('left 30')" data-key="a">
+            <span class="arrow">←</span>
+            <span class="label">LEFT</span>
+            <span class="key-hint">A</span>
+          </button>
+          <button class="ctrl-btn" onclick="sendCommand('back 30')" data-key="s">
+            <span class="arrow">↓</span>
+            <span class="label">BACK</span>
+            <span class="key-hint">S</span>
+          </button>
+          <button class="ctrl-btn" onclick="sendCommand('right 30')" data-key="d">
+            <span class="arrow">→</span>
+            <span class="label">RIGHT</span>
+            <span class="key-hint">D</span>
+          </button>
+        </div>
+
+        <div class="controls-section-label">ALTITUDE & ROTATION (↑↓←→)</div>
+        <div class="alt-rot-grid">
+          <div class="ctrl-btn empty"></div>
+          <button class="ctrl-btn" onclick="sendCommand('up 30')" data-key="ArrowUp">
+            <span class="arrow">⬆</span>
+            <span class="label">UP</span>
+            <span class="key-hint">↑</span>
+          </button>
+          <div class="ctrl-btn empty"></div>
+          <button class="ctrl-btn" onclick="sendCommand('ccw 30')" data-key="ArrowLeft">
+            <span class="arrow">↺</span>
+            <span class="label">CCW</span>
+            <span class="key-hint">←</span>
+          </button>
+          <button class="ctrl-btn" onclick="sendCommand('down 30')" data-key="ArrowDown">
+            <span class="arrow">⬇</span>
+            <span class="label">DOWN</span>
+            <span class="key-hint">↓</span>
+          </button>
+          <button class="ctrl-btn" onclick="sendCommand('cw 30')" data-key="ArrowRight">
+            <span class="arrow">↻</span>
+            <span class="label">CW</span>
+            <span class="key-hint">→</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Telemetry -->
+      <div class="panel-card">
+        <div class="panel-title">Telemetry</div>
+        <div class="telemetry-grid">
+          <div class="telem-item">
+            <div class="telem-label">ALTITUDE</div>
+            <div class="telem-value" id="telemAlt">0<span class="unit">cm</span></div>
+          </div>
+          <div class="telem-item">
+            <div class="telem-label">SPEED</div>
+            <div class="telem-value" id="telemSpd">0<span class="unit">cm/s</span></div>
+          </div>
+          <div class="telem-item">
+            <div class="telem-label">TEMP</div>
+            <div class="telem-value" id="telemTemp">--<span class="unit">°C</span></div>
+          </div>
+          <div class="telem-item">
+            <div class="telem-label">TOF</div>
+            <div class="telem-value" id="telemTof">--<span class="unit">cm</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Console -->
+      <div class="panel-card" style="flex:1;display:flex;flex-direction:column;">
+        <div class="panel-title">Command Log</div>
+        <div class="console-box" id="consoleBox">
+          <div class="console-line"><span class="time">00:00:00</span><span class="msg">System initialized. Ready to connect.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== AUTOMATIC MODE ======================== -->
+<div class="main-content" id="tab-auto">
+  <div class="auto-layout">
+    <!-- Action Picker -->
+    <div class="panel-card action-picker">
+      <div class="panel-title">Action Selector</div>
+
+      <!-- Flight Actions -->
+      <div class="action-category">
+        <div class="category-title">Flight</div>
+        <div class="action-options">
+          <div class="action-row" data-action="takeoff" data-type="flight" data-icon="🛫" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon flight">🛫</div>
+            <div class="action-info">
+              <div class="action-name">Take Off</div>
+              <div class="action-desc">Auto takeoff to hover</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="land" data-type="flight" data-icon="🛬" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon flight">🛬</div>
+            <div class="action-info">
+              <div class="action-name">Land</div>
+              <div class="action-desc">Auto land at current pos</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Movement Actions -->
+      <div class="action-category">
+        <div class="category-title">Movement</div>
+        <div class="action-options">
+          <div class="action-row" data-action="forward" data-type="move" data-icon="⬆" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">⬆</div>
+            <div class="action-info">
+              <div class="action-name">Forward</div>
+              <div class="action-desc">Move forward (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="100" min="20" max="500" value="100" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="back" data-type="move" data-icon="⬇" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">⬇</div>
+            <div class="action-info">
+              <div class="action-name">Backward</div>
+              <div class="action-desc">Move backward (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="100" min="20" max="500" value="100" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="left" data-type="move" data-icon="⬅" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">⬅</div>
+            <div class="action-info">
+              <div class="action-name">Left</div>
+              <div class="action-desc">Move left (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="100" min="20" max="500" value="100" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="right" data-type="move" data-icon="➡" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">➡</div>
+            <div class="action-info">
+              <div class="action-name">Right</div>
+              <div class="action-desc">Move right (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="100" min="20" max="500" value="100" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="up" data-type="move" data-icon="🔼" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">🔼</div>
+            <div class="action-info">
+              <div class="action-name">Up</div>
+              <div class="action-desc">Ascend (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="50" min="20" max="500" value="50" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="down" data-type="move" data-icon="🔽" data-param="distance" data-unit="cm" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon move">🔽</div>
+            <div class="action-info">
+              <div class="action-name">Down</div>
+              <div class="action-desc">Descend (20-500cm)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="50" min="20" max="500" value="50" onclick="event.stopPropagation()">
+              <div class="param-unit">cm</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rotation Actions -->
+      <div class="action-category">
+        <div class="category-title">Rotation</div>
+        <div class="action-options">
+          <div class="action-row" data-action="cw" data-type="rotate" data-icon="↻" data-param="angle" data-unit="°" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon rotate">↻</div>
+            <div class="action-info">
+              <div class="action-name">Rotate Right (CW)</div>
+              <div class="action-desc">Clockwise (1-360°)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="90" min="1" max="360" value="90" onclick="event.stopPropagation()">
+              <div class="param-unit">degrees</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="ccw" data-type="rotate" data-icon="↺" data-param="angle" data-unit="°" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon rotate">↺</div>
+            <div class="action-info">
+              <div class="action-name">Rotate Left (CCW)</div>
+              <div class="action-desc">Counter-clockwise (1-360°)</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="90" min="1" max="360" value="90" onclick="event.stopPropagation()">
+              <div class="param-unit">degrees</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Special Actions -->
+      <div class="action-category">
+        <div class="category-title">Special</div>
+        <div class="action-options">
+          <div class="action-row" data-action="flip" data-type="special" data-icon="🔄" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon special">🔄</div>
+            <div class="action-info">
+              <div class="action-name">Flip</div>
+              <div class="action-desc">Forward flip trick</div>
+            </div>
+          </div>
+          <div class="action-row" data-action="delay" data-type="special" data-icon="⏱" data-param="time" data-unit="sec" onclick="toggleAction(this)">
+            <div class="action-checkbox"><svg viewBox="0 0 12 12" fill="none" stroke="#0a0e17" stroke-width="2"><path d="M2 6l3 3 5-5"/></svg></div>
+            <div class="action-icon special">⏱</div>
+            <div class="action-info">
+              <div class="action-name">Hover / Delay</div>
+              <div class="action-desc">Wait in place</div>
+            </div>
+            <div class="action-param">
+              <input type="number" placeholder="3" min="1" max="30" value="3" onclick="event.stopPropagation()">
+              <div class="param-unit">seconds</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="add-action-btn" onclick="addSelectedActions()">
+        + Add Selected Actions
+      </button>
+    </div>
+
+    <!-- Sequence Panel -->
+    <div class="sequence-panel">
+      <div class="panel-card" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+        <div class="sequence-header">
+          <div class="sequence-title">
+            Flight Sequence
+            <span class="sequence-count" id="seqCount">0 steps</span>
+          </div>
+          <div class="sequence-actions">
+            <button class="seq-action-btn seq-clear-btn" onclick="clearSequence()">✕ Clear</button>
+            <button class="seq-action-btn seq-run-btn" onclick="runSequence()">▶ Execute</button>
+          </div>
+        </div>
+        <div class="sequence-list" id="sequenceList">
+          <div class="sequence-empty" id="seqEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <p>SELECT ACTIONS & ADD TO SEQUENCE</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>Edit Action</h3>
+    <div class="modal-field" id="editParamField">
+      <label id="editParamLabel">VALUE</label>
+      <input type="number" id="editParamInput" />
+    </div>
+    <div class="modal-buttons">
+      <button class="modal-btn modal-cancel" onclick="closeEditModal()">Cancel</button>
+      <button class="modal-btn modal-save" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================================================================
+  //  CONFIGURATION
+  // ================================================================
+  const API_BASE = '';  // Same origin when served by Flask
+  // Change to 'http://localhost:5000' if opening HTML directly
+
+  let droneConnected = false;
+  let cameraOn = false;
+  let recording = false;
+  let telemetryInterval = null;
+
+  // ================================================================
+  //  TAB NAVIGATION
+  // ================================================================
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.main-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // ================================================================
+  //  API HELPER
+  // ================================================================
+  async function apiPost(endpoint, body = {}) {
+    try {
+      const res = await fetch(API_BASE + endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      return await res.json();
+    } catch (err) {
+      logConsole(`API Error: ${err.message}`, 'err');
+      return { status: 'error', response: err.message };
+    }
+  }
+
+  async function apiGet(endpoint) {
+    try {
+      const res = await fetch(API_BASE + endpoint);
+      return await res.json();
+    } catch (err) {
+      return { status: 'error', response: err.message };
+    }
+  }
+
+  // ================================================================
+  //  DRONE CONNECTION
+  // ================================================================
+  async function connectDrone() {
+    logConsole('Connecting to Tello drone...', 'cmd');
+    const result = await apiPost('/api/connect');
+
+    if (result.status === 'ok') {
+      droneConnected = true;
+      document.getElementById('connDot').classList.add('connected');
+      document.getElementById('connStatus').textContent = 'CONNECTED';
+      logConsole('✓ Connected to Tello - SDK mode active', 'ok');
+      startTelemetry();
+    } else {
+      logConsole(`✗ Connection failed: ${result.response}`, 'err');
+    }
+  }
+
+  // ================================================================
+  //  TELEMETRY POLLING
+  // ================================================================
+  function startTelemetry() {
+    if (telemetryInterval) clearInterval(telemetryInterval);
+    telemetryInterval = setInterval(async () => {
+      const data = await apiGet('/api/state');
+      if (data && data.state) {
+        const s = data.state;
+        // Update telemetry display
+        document.getElementById('telemAlt').innerHTML =
+          `${Math.round(s.h || 0)}<span class="unit">cm</span>`;
+        document.getElementById('telemSpd').innerHTML =
+          `${Math.round(Math.sqrt((s.vgx||0)**2 + (s.vgy||0)**2 + (s.vgz||0)**2))}<span class="unit">cm/s</span>`;
+        document.getElementById('telemTemp').innerHTML =
+          `${Math.round(s.temph || s.templ || 0)}<span class="unit">°C</span>`;
+        document.getElementById('telemTof').innerHTML =
+          `${Math.round(s.tof || 0)}<span class="unit">cm</span>`;
+
+        // Update battery
+        if (s.bat !== undefined) {
+          document.getElementById('batteryLevel').textContent = `${Math.round(s.bat)}%`;
+        }
+
+        // Update HUD
+        document.getElementById('hudAlt').textContent = `ALT: ${Math.round(s.h || 0)}m`;
+        const spd = Math.round(Math.sqrt((s.vgx||0)**2 + (s.vgy||0)**2 + (s.vgz||0)**2));
+        document.getElementById('hudSpd').textContent = `SPD: ${spd} cm/s`;
+      }
+    }, 500);  // Poll every 500ms
+  }
+
+  // ================================================================
+  //  CAMERA CONTROL
+  // ================================================================
+  async function toggleCamera() {
+    const btn = document.getElementById('camToggle');
+    const camOff = document.getElementById('camOff');
+    const feed = document.getElementById('cameraFeed');
+    const hud = document.getElementById('cameraHud');
+
+    if (!cameraOn) {
+      // --- OPEN CAMERA ---
+      logConsole('Starting video stream...', 'cmd');
+      const result = await apiPost('/api/camera/on');
+
+      if (result.status === 'ok') {
+        cameraOn = true;
+        btn.className = 'cam-btn cam-off';
+        btn.innerHTML = '<span>📷</span> Close Camera';
+        camOff.style.display = 'none';
+
+        // Set the MJPEG stream as the image source
+        feed.src = API_BASE + '/api/video_feed';
+        feed.style.display = 'block';
+        hud.classList.add('active');
+
+        logConsole('✓ Camera stream active', 'ok');
+      } else {
+        logConsole(`✗ Camera failed: ${result.message || 'Unknown error'}`, 'err');
+      }
+    } else {
+      // --- CLOSE CAMERA ---
+      logConsole('Stopping video stream...', 'cmd');
+      await apiPost('/api/camera/off');
+
+      cameraOn = false;
+      btn.className = 'cam-btn';
+      btn.innerHTML = '<span>📷</span> Open Camera';
+      camOff.style.display = 'flex';
+      feed.src = '';
+      feed.style.display = 'none';
+      hud.classList.remove('active');
+      document.getElementById('cameraContainer').style.background = '#000';
+
+      logConsole('Camera stream closed', 'cmd');
+    }
+  }
+
+  function capturePhoto() {
+    // Capture current frame from the MJPEG stream
+    const feed = document.getElementById('cameraFeed');
+    if (!cameraOn || !feed.src) {
+      logConsole('Camera is off - cannot capture', 'err');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = feed.naturalWidth;
+    canvas.height = feed.naturalHeight;
+    canvas.getContext('2d').drawImage(feed, 0, 0);
+    const link = document.createElement('a');
+    link.download = `tello_capture_${Date.now()}.jpg`;
+    link.href = canvas.toDataURL('image/jpeg', 0.9);
+    link.click();
+    logConsole('Photo captured & downloaded', 'ok');
+  }
+
+  function toggleRecord() {
+    recording = !recording;
+    logConsole(recording ? 'Recording started (local capture)' : 'Recording stopped', recording ? 'cmd' : 'ok');
+  }
+
+  // ================================================================
+  //  COMMAND SENDING (REAL)
+  // ================================================================
+  async function sendCommand(cmd) {
+    logConsole('>> ' + cmd, 'cmd');
+
+    const result = await apiPost('/api/command', { command: cmd });
+
+    if (result.status === 'ok') {
+      logConsole(`<< ${result.response}`, 'ok');
+    } else {
+      logConsole(`<< ERROR: ${result.response}`, 'err');
+    }
+
+    return result;
+  }
+
+  // ================================================================
+  //  KEYBOARD CONTROLS
+  // ================================================================
+  const keyMap = {
+    'w': 'forward 30',
+    's': 'back 30',
+    'a': 'left 30',
+    'd': 'right 30',
+    'ArrowUp': 'up 30',
+    'ArrowDown': 'down 30',
+    'ArrowLeft': 'ccw 30',
+    'ArrowRight': 'cw 30',
+  };
+
+  let keyLock = false;  // Prevent key spam
+
+  document.addEventListener('keydown', async (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    const cmd = keyMap[e.key];
+    if (cmd && !keyLock) {
+      e.preventDefault();
+      keyLock = true;
+
+      // Visual feedback
+      const btn = document.querySelector(`.ctrl-btn[data-key="${e.key}"]`);
+      if (btn) {
+        btn.style.borderColor = 'var(--accent-cyan)';
+        btn.style.background = 'var(--accent-cyan-dim)';
+        btn.style.color = 'var(--accent-cyan)';
+      }
+
+      await sendCommand(cmd);
+
+      if (btn) {
+        setTimeout(() => {
+          btn.style.borderColor = '';
+          btn.style.background = '';
+          btn.style.color = '';
+        }, 200);
+      }
+
+      keyLock = false;
+    }
+  });
+
+  // ================================================================
+  //  CONSOLE LOG
+  // ================================================================
+  function logConsole(msg, type = '') {
+    const box = document.getElementById('consoleBox');
+    const now = new Date();
+    const time = now.toTimeString().split(' ')[0];
+    const line = document.createElement('div');
+    line.className = 'console-line';
+    line.innerHTML = `<span class="time">${time}</span><span class="msg ${type}">${msg}</span>`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+
+    // Keep console from growing too large
+    while (box.children.length > 200) {
+      box.removeChild(box.firstChild);
+    }
+  }
+
+  // ========== HUD TIME ==========
+  setInterval(() => {
+    document.getElementById('hudTime').textContent = new Date().toTimeString().split(' ')[0];
+  }, 1000);
+
+  // ================================================================
+  //  AUTOMATIC MODE
+  // ================================================================
+  let sequence = [];
+  let editingIndex = -1;
+
+  function toggleAction(row) {
+    row.classList.toggle('selected');
+  }
+
+  function addSelectedActions() {
+    const selectedRows = document.querySelectorAll('.action-row.selected');
+    if (selectedRows.length === 0) {
+      logConsole('No actions selected', 'err');
+      return;
+    }
+
+    selectedRows.forEach(row => {
+      const action = {
+        id: Date.now() + Math.random(),
+        command: row.dataset.action,
+        type: row.dataset.type,
+        icon: row.dataset.icon,
+        name: row.querySelector('.action-name').textContent,
+        param: null,
+        unit: row.dataset.unit || ''
+      };
+
+      const paramInput = row.querySelector('.action-param input');
+      if (paramInput) {
+        action.param = parseInt(paramInput.value) || parseInt(paramInput.placeholder);
+      }
+
+      sequence.push(action);
+      row.classList.remove('selected');
+    });
+
+    renderSequence();
+    logConsole(`Added ${selectedRows.length} action(s) to sequence`, 'ok');
+  }
+
+  function renderSequence() {
+    const list = document.getElementById('sequenceList');
+    const empty = document.getElementById('seqEmpty');
+    const count = document.getElementById('seqCount');
+
+    count.textContent = sequence.length + ' step' + (sequence.length !== 1 ? 's' : '');
+
+    if (sequence.length === 0) {
+      list.innerHTML = '';
+      list.appendChild(empty);
+      empty.style.display = 'flex';
+      return;
+    }
+
+    if (empty) empty.style.display = 'none';
+
+    list.innerHTML = sequence.map((item, idx) => {
+      const typeClass = item.type === 'flight' ? 'flight' : item.type === 'move' ? 'move' : item.type === 'rotate' ? 'rotate' : 'special';
+      const paramText = item.param ? `${item.param} ${item.unit}` : 'auto';
+      return `
+        <div class="seq-item" data-index="${idx}">
+          <div class="seq-number">${idx + 1}</div>
+          <div class="seq-item-icon action-icon ${typeClass}">${item.icon}</div>
+          <div class="seq-item-info">
+            <div class="seq-item-name">${item.name}</div>
+            <div class="seq-item-detail">${item.command}${item.param ? ' ' + item.param : ''} → ${paramText}</div>
+          </div>
+          <div class="seq-item-actions">
+            ${idx > 0 ? `<button class="seq-mini-btn" onclick="moveItem(${idx}, -1)" title="Move Up">↑</button>` : ''}
+            ${idx < sequence.length - 1 ? `<button class="seq-mini-btn" onclick="moveItem(${idx}, 1)" title="Move Down">↓</button>` : ''}
+            ${item.param !== null ? `<button class="seq-mini-btn edit" onclick="openEditModal(${idx})" title="Edit">✎</button>` : ''}
+            <button class="seq-mini-btn delete" onclick="deleteItem(${idx})" title="Delete">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function moveItem(idx, dir) {
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= sequence.length) return;
+    [sequence[idx], sequence[newIdx]] = [sequence[newIdx], sequence[idx]];
+    renderSequence();
+  }
+
+  function deleteItem(idx) {
+    sequence.splice(idx, 1);
+    renderSequence();
+    logConsole('Action removed from sequence', 'cmd');
+  }
+
+  function clearSequence() {
+    if (sequence.length === 0) return;
+    sequence = [];
+    renderSequence();
+    logConsole('Sequence cleared', 'cmd');
+  }
+
+  function openEditModal(idx) {
+    editingIndex = idx;
+    const item = sequence[idx];
+    const modal = document.getElementById('editModal');
+    const label = document.getElementById('editParamLabel');
+    const input = document.getElementById('editParamInput');
+
+    if (item.type === 'rotate') {
+      label.textContent = 'ANGLE (degrees)';
+    } else if (item.command === 'delay') {
+      label.textContent = 'DURATION (seconds)';
+    } else {
+      label.textContent = 'DISTANCE (cm)';
+    }
+
+    input.value = item.param;
+    modal.classList.add('active');
+    input.focus();
+  }
+
+  function closeEditModal() {
+    document.getElementById('editModal').classList.remove('active');
+    editingIndex = -1;
+  }
+
+  function saveEdit() {
+    if (editingIndex < 0) return;
+    const val = parseInt(document.getElementById('editParamInput').value);
+    if (!isNaN(val) && val > 0) {
+      sequence[editingIndex].param = val;
+      renderSequence();
+      logConsole(`Updated step ${editingIndex + 1} to ${val}`, 'ok');
+    }
+    closeEditModal();
+  }
+
+  // ================================================================
+  //  EXECUTE SEQUENCE (REAL - sends to backend)
+  // ================================================================
+  async function runSequence() {
+    if (sequence.length === 0) {
+      logConsole('No actions in sequence', 'err');
+      return;
+    }
+
+    if (!droneConnected) {
+      logConsole('⚠ Drone not connected! Connect first.', 'err');
+      return;
+    }
+
+    logConsole('═══ EXECUTING FLIGHT SEQUENCE ═══', 'cmd');
+
+    for (let i = 0; i < sequence.length; i++) {
+      const item = sequence[i];
+      const el = document.querySelectorAll('.seq-item')[i];
+      if (el) {
+        el.classList.add('executing');
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      const cmd = item.param ? `${item.command} ${item.param}` : item.command;
+
+      if (item.command === 'delay') {
+        logConsole(`Step ${i + 1}/${sequence.length}: Hovering for ${item.param}s...`, 'cmd');
+        await sleep(item.param * 1000);
+        logConsole(`Step ${i + 1}: Done`, 'ok');
+      } else {
+        logConsole(`Step ${i + 1}/${sequence.length}: ${cmd}`, 'cmd');
+        const result = await sendCommand(cmd);
+
+        if (result.status === 'error') {
+          logConsole(`⚠ Step ${i + 1} failed! Stopping sequence.`, 'err');
+          if (el) el.classList.remove('executing');
+          break;
+        }
+
+        // Wait for drone to stabilize between commands
+        await sleep(500);
+      }
+
+      if (el) el.classList.remove('executing');
+    }
+
+    logConsole('═══ SEQUENCE COMPLETE ═══', 'ok');
+  }
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // Close modal on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeEditModal();
+  });
+
+  // Init
+  renderSequence();
+  logConsole('System ready. Click Connect to link with Tello.', '');
+</script>
+
+</body>
+</html>
